@@ -68,7 +68,8 @@ footer a{color:inherit}footer button{margin:0 4px 8px 0}
 #totals b{display:block;font-size:34px}#totals div:first-child b{color:var(--flag)}
 #totals span{color:var(--soft);font-size:15px}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
-#grid button{padding:0;overflow:hidden;background:var(--fill);text-align:start;display:block}
+#grid button{padding:0;overflow:hidden;background:var(--fill);text-align:start;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
+#gall{margin-top:10px}
 #grid canvas{display:block;width:100%;aspect-ratio:3/4}
 #grid div{padding:7px 10px 9px;display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap}
 #grid .n{font-size:28px}
@@ -107,6 +108,9 @@ footer a{color:inherit}footer button{margin:0 4px 8px 0}
 #starts button{background:var(--bg);font-size:19px;padding:0}
 .wide{width:100%;min-height:54px;font-size:19px}
 .two{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
+.three{display:grid;grid-template-columns:auto auto 1fr;gap:8px}.three button{padding-inline:10px}
+#play .box .wide{margin-top:8px;background:var(--bg)}
+#kdone{margin:18px 0 0;padding:14px;border-radius:12px;background:var(--fill);font-weight:600}
 #begin{width:100%;margin-top:8px;min-height:50px}
 #score{display:grid;gap:8px}
 .cnt{display:grid;grid-template-columns:64px 1fr 64px;gap:8px;align-items:center}
@@ -150,10 +154,10 @@ tr.sub td{background:var(--fill);font-weight:600;padding-block:10px}
   </div></header>
   <div class="wrap">
     <p id="msg" role="status"></p>
+    <section id="games"><h2>Mes sessions</h2><ul id="glist"></ul><button id="gall"></button></section>
     <section id="favs"><h2>Mes favoris</h2><ul id="flist"></ul></section>
     <section id="around" hidden><h2>Autour de toi</h2><ul id="alist"></ul></section>
     <section id="recent"><h2 id="lt"></h2><ul id="list"></ul></section>
-    <section id="games"><h2>Mes parties</h2><ul id="glist"></ul></section>
     <section id="idf"><h2 id="it"></h2><ul id="ilist"></ul></section>
     <footer>Données des parcours : © contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Les distances sont mesurées sur la carte et peuvent différer de quelques mètres de la carte de score.<span id="ver"></span></footer>
   </div>
@@ -200,7 +204,7 @@ tr.sub td{background:var(--fill);font-weight:600;padding-block:10px}
     <div id="score" hidden>
       <div class="cnt"><button id="sm" aria-label="Retirer un coup">−</button><p aria-live="polite"><b class="num" id="sn"></b> <span id="sr"></span></p><button id="sp" class="go" aria-label="Ajouter un coup">+</button></div>
       <div id="sq"></div>
-      <div class="two"><button id="stab">Tableau</button><button id="snext"></button></div>
+      <div class="three"><button id="stab">Tableau</button><button id="sstop">Terminer</button><button id="snext"></button></div>
     </div>
     <div id="trace" hidden>
       <p id="tmsg"></p>
@@ -218,6 +222,7 @@ tr.sub td{background:var(--fill);font-weight:600;padding-block:10px}
     <h1 id="kname"></h1><p id="kdate"></p>
   </div></header>
   <div class="wrap">
+    <p id="kdone" role="status" hidden></p>
     <div id="ksum"></div>
     <p id="kmix"></p>
     <table><thead><tr><th>Trou</th><th>Par</th><th>Coups</th><th>Résultat</th><th>Points</th></tr></thead><tbody id="kbody"></tbody></table>
@@ -225,7 +230,7 @@ tr.sub td{background:var(--fill);font-weight:600;padding-block:10px}
     <div id="kact"></div>
   </div>
 </main>
-<script>self.VERSION="23/12/2026 à 23:06";self.SITE=true</script>
+<script>self.VERSION="23/12/2026 à 23:59";self.SITE=true</script>
 <script src="idf.js"></script>
 <script>
 {
@@ -422,17 +427,23 @@ function begin(i){
   const g={id:Date.now(),gid:C.id,name:C.name,set:set.name||'',from:h.n,at:Date.now(),holes:set.holes.map(h=>({n:h.n,par:h.par,s:0}))};
   games=games.filter(k=>k.id!==live||tally(k.holes).n);games.unshift(g);live=g.id;asking=false;saveGames();drawCourse();openHole(i);
 }
+/* fin de session : elle reste enregistrée ; une session sans aucun coup est abandonnée */
+function endSession(g){
+  live=null;asking=false;stopGps();
+  if(!tally(g.holes).n){games=games.filter(k=>k!==g);saveGames();show('home');drawHome();say('Session arrêtée. Aucun coup noté, donc rien à enregistrer.');return}
+  g.end=Date.now();saveGames();openCard(g,true);
+}
 function setShots(k,n){k.s=Math.max(0,Math.min(25,n));saveGames()}
 function playBox(){
   const g=here(),hs=C.sets[S]?.holes||[],o=game();$('play').hidden=!hs.length;
-  if(g){const cur=hs.findIndex(h=>h.n===(g.cur||g.from));$('play').innerHTML=`<div class="box"><p>Partie en cours<br><b class="num">${short(g)}</b></p><div class="two"><button data-a="card">Tableau</button><button class="go" data-a="go">Reprendre au trou ${hs[Math.max(0,cur)].n}</button></div></div>`}
-  else if(asking)$('play').innerHTML=`<div class="box"><p><b class="num">À quel trou commences-tu ?</b></p>${o?`<p>Ta partie en cours (${esc(o.name)}) sera arrêtée et gardée dans « Mes parties ».</p>`:''}<div id="starts">${hs.map((h,i)=>`<button data-s="${i}" class="num" aria-label="Commencer au trou ${h.n}">${h.n}</button>`).join('')}</div></div>`;
-  else $('play').innerHTML='<button class="go wide" data-a="ask">Commencer une partie</button>';
+  if(g){const cur=hs.findIndex(h=>h.n===(g.cur||g.from));$('play').innerHTML=`<div class="box"><p>Session en cours<br><b class="num">${short(g)}</b></p><div class="two"><button data-a="card">Tableau</button><button class="go" data-a="go">Reprendre au trou ${hs[Math.max(0,cur)].n}</button></div><button class="wide" data-a="stop">Terminer ma session</button></div>`}
+  else if(asking)$('play').innerHTML=`<div class="box"><p><b class="num">À quel trou commences-tu ?</b></p>${o?`<p>Ta session en cours (${esc(o.name)}) sera terminée et gardée dans « Mes sessions ».</p>`:''}<div id="starts">${hs.map((h,i)=>`<button data-s="${i}" class="num" aria-label="Commencer au trou ${h.n}">${h.n}</button>`).join('')}</div></div>`;
+  else $('play').innerHTML='<button class="go wide" data-a="ask">Commencer une session</button>';
 }
 function scorePanel(){
   const g=here(),h=H(),b=$('begin'),k=g&&hole(g,h);
   $('hole').classList.toggle('playing',!!g);b.hidden=!!g;$('score').hidden=!g;
-  if(!g){b.textContent=`Commencer ma partie au trou ${h.n}`;return}
+  if(!g){b.textContent=`Commencer ma session au trou ${h.n}`;return}
   if(g.cur!==h.n){g.cur=h.n;saveGames()}
   $('tees').hidden=!!k.s||h.tees.length<2;$('from').hidden=!me;
   $('sn').textContent=k.s;$('sr').textContent=k.s>1?'coups · '+result(k.s,k.par):'coup';$('sr').className=k.s>1?tone(k.s,k.par):'';$('sm').disabled=!k.s;
@@ -442,11 +453,11 @@ function scorePanel(){
   $('hp').textContent=`${u(h.tees[tee].d)} m${t.n?` · total ${diff(t.s-t.par)}`:''}`;
 }
 /* tableau récapitulatif */
-function openCard(g){K=g;sure=false;drawCard();show('card')}
+function openCard(g,done){K=g;sure=false;$('kdone').hidden=!done;$('kdone').textContent=done?'Session terminée et enregistrée. Tu la retrouves dans « Mes sessions » sur l’accueil.':'';drawCard();show('card')}
 function drawCard(){
   const g=K,t=tally(g.holes),on=g.id===live;
   $('kname').textContent=g.name+(g.set?' · '+g.set:'');
-  $('kdate').textContent=new Date(g.at).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+`, départ au trou ${g.from}`+(on?', partie en cours':'');
+  $('kdate').textContent=new Date(g.at).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+`, départ au trou ${g.from}`+(on?', session en cours':'');
   $('ksum').innerHTML=[[t.n?diff(t.s-t.par):'–','sur le par'],[t.s,'coups'],[t.pts,'points'],[`${t.n}/${g.holes.length}`,'trous joués']].map(([a,b])=>`<div><b class="num">${a}</b><span>${b}</span></div>`).join('');
   const mix={};for(const h of g.holes)if(h.s){const n=result(h.s,h.par);mix[n]=(mix[n]||0)+1}
   $('kmix').textContent=Object.entries(mix).sort((a,b)=>b[1]-a[1]).map(([n,c])=>`${n} : ${c}`).join(' · ');
@@ -455,18 +466,21 @@ function drawCard(){
   const a=g.holes.filter(h=>h.n<=9),b=g.holes.filter(h=>h.n>9),two=a.length&&b.length;
   $('kbody').innerHTML=a.map(line).join('')+(two?sub('Aller',a):'')+b.map(line).join('')+(two?sub('Retour',b):'')+sub('Total',g.holes);
   $('knote').textContent='Les totaux comptent seulement les trous joués. Points Stableford sans handicap : birdie 3, par 2, bogey 1, au-delà 0.';
-  $('kact').innerHTML=(on?'<button class="go wide" data-a="back">Continuer la partie</button><button data-a="stop">Arrêter la partie</button>':'<button class="wide" data-a="resume">Reprendre cette partie</button>')+`<button class="x" data-a="del">${sure?'Confirmer : supprimer définitivement':'Supprimer cette partie'}</button>`;
+  $('kact').innerHTML=(on?'<button class="go wide" data-a="stop">Terminer ma session</button><button class="wide" data-a="back">Continuer à jouer</button>':'<button class="wide" data-a="home">Retour à l’accueil</button><button data-a="resume">Reprendre cette session</button>')+`<button class="x" data-a="del">${sure?'Confirmer : supprimer définitivement':'Supprimer cette session'}</button>`;
 }
 async function resume(g){
   const c=C?.id===g.gid?C:(await saved()).find(c=>c.id===g.gid)||IDF.find(c=>c.id===g.gid);
-  if(!c){$('knote').textContent='Rouvre d’abord ce golf depuis l’accueil, puis reprends la partie.';return}
-  live=g.id;saveGames();if(C!==c)await open(c);
+  if(!c){$('knote').textContent='Rouvre d’abord ce golf depuis l’accueil, puis reprends la session.';return}
+  live=g.id;delete g.end;saveGames();if(C!==c)await open(c);
   S=Math.max(0,C.sets.findIndex(s=>(s.name||'')===g.set));drawCourse();
   openHole(Math.max(0,C.sets[S].holes.findIndex(h=>h.n===(g.cur||g.from))));
 }
+let allGames=false;
 function drawGames(){
+  const L=allGames?games:games.slice(0,3);
   $('games').hidden=!games.length;
-  $('glist').innerHTML=games.map((g,i)=>`<li><button class="pick" data-i="${i}">${esc(g.name)}${g.set?' · '+esc(g.set):''}<small>${new Date(g.at).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})} · ${short(g)}${g.id===live?' · en cours':''}</small></button></li>`).join('');
+  $('glist').innerHTML=L.map((g,i)=>{const t=tally(g.holes);return`<li><button class="pick" data-i="${i}">${esc(g.name)}${g.set?' · '+esc(g.set):''}<small>${g.id===live?'En cours · ':''}${new Date(g.at).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})} · ${t.n} trou${t.n>1?'s':''} · ${t.pts} point${t.pts>1?'s':''}</small></button><span class="km num">${t.n?`${t.s} coups (${diff(t.s-t.par)})`:''}</span></li>`}).join('');
+  $('gall').hidden=games.length<4;$('gall').textContent=allGames?'Réduire la liste':`Voir mes ${games.length} sessions`;
 }
 
 /* ---------- Dessin du trou ---------- */
@@ -781,13 +795,15 @@ $('cback').onclick=()=>{$('q').value='';asking=false;results=null;say('');show('
 $('sets').onclick=e=>{const b=e.target.closest('button');if(b){S=+b.dataset.i;drawCourse()}};
 $('grid').onclick=e=>{const b=e.target.closest('button');if(b)openHole(+b.dataset.i)};
 $('play').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=here();
-  if(b.dataset.s)begin(+b.dataset.s);else if(b.dataset.a==='ask'){asking=true;playBox()}else if(b.dataset.a==='card')openCard(g);
+  if(b.dataset.s)begin(+b.dataset.s);else if(b.dataset.a==='ask'){asking=true;playBox()}else if(b.dataset.a==='card')openCard(g);else if(b.dataset.a==='stop')endSession(g);
   else openHole(Math.max(0,C.sets[S].holes.findIndex(h=>h.n===(g.cur||g.from))))};
 $('begin').onclick=()=>begin(I);
 const shots=n=>{const k=hole(here(),H());setShots(k,n(k.s));scorePanel()};
 $('sp').onclick=()=>shots(n=>n+1);$('sm').onclick=()=>shots(n=>n-1);
 $('sq').onclick=e=>{const b=e.target.closest('button');if(b)shots(n=>n===+b.dataset.n?0:+b.dataset.n)};
 $('stab').onclick=()=>openCard(here());
+$('sstop').onclick=()=>endSession(here());
+$('gall').onclick=()=>{allGames=!allGames;drawGames()};
 $('snext').onclick=()=>{if($('snext').dataset.end)openCard(here());else go(1)};
 $('glist').onclick=e=>{const b=e.target.closest('button');if(b)openCard(games[b.dataset.i])};
 $('kback').onclick=()=>{if(K&&K.id===live&&here()){drawCourse();show('course')}else{show('home');drawHome()}};
@@ -796,7 +812,8 @@ $('kbody').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=K
   setShots(k,k.s?k.s+ +b.dataset.d:k.par);const y=scrollY;drawCard();scrollTo(0,y);$('kbody').querySelector(`[data-h="${k.n}"][data-d="${b.dataset.d}"]`)?.focus({preventScroll:true})};
 $('kact').onclick=e=>{const a=e.target.closest('button')?.dataset.a;if(!a)return;
   if(a==='back'||a==='resume')resume(K);
-  else if(a==='stop'){live=null;saveGames();stopGps();drawCard();scrollTo(0,0)}
+  else if(a==='stop')endSession(K);
+  else if(a==='home'){show('home');drawHome()}
   else if(!sure){sure=true;drawCard()}
   else{games=games.filter(g=>g!==K);if(live===K.id)live=null;saveGames();show('home');drawHome()}};
 $('add').onclick=startTrace;
