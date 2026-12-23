@@ -98,6 +98,9 @@ dialog[open]{animation:up .28s cubic-bezier(.2,.8,.2,1)}dialog::backdrop{backgro
 @keyframes up{from{transform:translateY(60%)}}
 dialog h2{font-size:clamp(24px,7vw,29px)}#shx{background:none;font-size:20px}#shsets{display:flex;gap:8px;overflow-x:auto;margin:8px 0}#shsets:empty,#shmsg:empty,#shlive:empty{display:none}#shsets button{flex:none}
 #shme{margin:8px 0 12px}#shmsg{margin:0 0 12px;color:var(--soft)}
+/* écran veille : noir, une seule information, lisible à bout de bras */
+#dim{position:fixed;inset:0;z-index:15;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));touch-action:manipulation;user-select:none;-webkit-user-select:none;outline:0}
+#dim p{margin:0;font-size:22px;color:#c9d3cc}#dh b{color:#ff7a5c;font-weight:600}#dd{font-size:clamp(150px,54vw,300px);line-height:.86;margin:14px 0 4px}#df{margin-top:26px!important}#dim small{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));font-size:15px;color:#8b978f}
 /* exploits */
 #cheer{position:fixed;inset:0;z-index:20;pointer-events:none;display:grid;place-items:center;overflow:hidden}
 #cheer:empty{display:none}
@@ -271,6 +274,7 @@ tr.sub td{background:var(--fill);font-weight:600;padding-block:10px}
     <canvas id="map" role="img" aria-label="Carte du trou"></canvas>
     <div id="tools">
       <button id="gps" aria-pressed="false">Ma position</button>
+      <button id="dimgo" hidden>Écran veille</button>
       <button id="photo" aria-pressed="false">Photo</button>
       <button id="zoom" aria-pressed="false">Green</button>
       <button id="fit" hidden>Recentrer</button>
@@ -326,8 +330,9 @@ tr.sub td{background:var(--fill);font-weight:600;padding-block:10px}
 </nav>
 <dialog id="sheet" aria-labelledby="sht"><div class="hd"><h2 id="sht">À quel trou commences-tu&nbsp;?</h2><button id="shx" aria-label="Fermer">✕</button></div>
   <div id="shsets"></div><button id="shme" class="go wide"></button><p id="shmsg" role="status"></p><div id="starts"></div><p id="shlive" class="note"></p></dialog>
+<div id="dim" role="dialog" aria-label="Écran veille" tabindex="-1" hidden><p id="dh"></p><b id="dd" class="num"></b><p id="du"></p><p id="df"></p><small id="dx">Touche deux fois pour revenir</small></div>
 <div id="cheer" aria-hidden="true"></div>
-<script>self.VERSION="24/12/2026 à 00:13";self.SITE=true</script>
+<script>self.VERSION="24/12/2026 à 00:16";self.SITE=true</script>
 <script src="idf.js"></script>
 <script>
 {
@@ -959,11 +964,11 @@ function panel(){
   $('from').textContent=on?`Depuis ta position, précision ${Math.round(me.acc)} m`:me?awayText()+' Distances depuis le départ.':'En ligne droite depuis le départ';
   $('tees').innerHTML=h.tees.length>1?h.tees.map((t,i)=>`<button data-i="${i}" aria-pressed="${i===tee}">${t.ks.map(k=>`<i style="background:${TEE[k][1]}"></i>`).join('')}${t.ks.map(k=>TEE[k][0]).join(', ')||(i?'Départ '+(i+1):'Départ arrière')} : ${u(t.d)} m</button>`).join(''):'';
   $('par').innerHTML=`<span>Par</span><b class="num">${h.par}</b>${h.parGuess?'<small>estimé, touche pour corriger</small>':h.parMine?'<small>corrigé</small>':''}`;$('par').disabled=!h.parGuess&&!h.parMine;
-  scorePanel();
+  scorePanel();drawDim();
 }
 /* ---------- Tracer un trou manquant ---------- */
 function startTrace(){drawing=[];photoOn=true;$('photo').setAttribute('aria-pressed',true);const ns=(C.sets[S]?.holes||[]).map(h=>h.n);let n=1;while(ns.includes(n))n++;$('tn').value=n;$('tp').value='';show('hole');reset();panel()}
-function tracePanel(){for(const k of['fcb','from','tees','prev','next','begin','score','rev'])$(k).hidden=true;$('hole').classList.remove('playing');$('trace').hidden=false;$('hn').textContent='Nouveau trou';$('hp').textContent=C.name;
+function tracePanel(){$('dimgo').hidden=true;for(const k of['fcb','from','tees','prev','next','begin','score','rev'])$(k).hidden=true;$('hole').classList.remove('playing');$('trace').hidden=false;$('hn').textContent='Nouveau trou';$('hp').textContent=C.name;
   $('tmsg').textContent=drawing.length===0?'Agrandis la carte avec deux doigts, puis touche le départ.':drawing.length===1?'Touche le coude du trou, ou directement le centre du green.':'Le dernier point est le centre du green. Ajoute un point si besoin, ou enregistre.';
   $('tok').disabled=drawing.length<2;$('tundo').disabled=!drawing.length;
   if(drawing.length>1){const l=len(drawing);if(!$('tp').dataset.me)$('tp').value=l<=235?3:l<=430?4:5}}
@@ -1071,7 +1076,7 @@ $('ktr').onclick=e=>{const b=e.target.closest('button');if(b)openReview(K,+b.dat
 $('hback').onclick=()=>{if(review){leaveReview();return}drawing=null;show('course');drawCourse()};
 const go=d=>{const hs=C.sets[S].holes,n=hs.length;let i=I;do i=(i+d+n)%n;while(review&&i!==I&&!review.holes.some(k=>k.n===hs[i].n&&k.t));openHole(i);if(review)replay()};
 $('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
-addEventListener('keydown',e=>{if($('hole').hidden||drawing||e.target.tagName==='INPUT')return;if(e.key==='ArrowLeft')go(-1);if(e.key==='ArrowRight')go(1)});
+addEventListener('keydown',e=>{if($('hole').hidden||!$('dim').hidden||drawing||e.target.tagName==='INPUT')return;if(e.key==='ArrowLeft')go(-1);if(e.key==='ArrowRight')go(1)});
 $('tees').onclick=e=>{const b=e.target.closest('button');if(!b)return;tee=+b.dataset.i;const k=H().tees[tee].ks[0];if(k)store.set('tee',k);setTarget();over();panel()};
 /* par absent des données : un appui le corrige, et la correction est gardée */
 $('par').onclick=()=>{const h=H();if(h.parGuess){h.parGuess=false;h.parMine=true}else h.par=h.par>=5?3:h.par+1;(C.fix??={})[h.set+'|'+h.n]=h.par;for(const g of games)if(g.gid===C.id&&g.set===(C.sets[S].name||''))hole(g,h).par=h.par;saveGames();keep(C);drawCourse();over();panel()};
@@ -1084,7 +1089,7 @@ async function awake(on){if(!on){lock?.release?.().catch(()=>{});lock=null;retur
 /* ---------- Position en direct sur le parcours ---------- */
 function setMe(){me=raw&&C?Object.assign(proj(C.la,C.lo).to(raw.la,raw.lo),{acc:raw.acc}):null}
 const gpsMark=()=>{for(const k of['gps','where'])$(k).setAttribute('aria-pressed',watch!==null)};
-function stopGps(){if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;raw=me=null;gpsMark();$('hint').hidden=$('there').hidden=true;awake(false)}
+function stopGps(){$('dim').hidden=$('dimgo').hidden=true;if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;raw=me=null;gpsMark();$('hint').hidden=$('there').hidden=true;awake(false)}
 /* trou le plus proche : l'axe, avec une préférence pour un départ, un green ou le trou affiché */
 function findHole(hs){let b=-1,bd=70;hs.forEach((h,i)=>{let d=near(me,h.l).d;if(h.tees.some(t=>D(me,t.c)<25))d-=20;if(D(me,h.c)<18)d-=12;if(!$('hole').hidden&&i===I)d-=12;if(d<bd){bd=d;b=i}});return b}
 const awayText=()=>{const d=Math.min(...C.sets.flatMap(s=>s.holes).map(h=>near(me,h.l).d));return d>1500?`Tu es à ${kmText(d/1000)} du golf.`:d>150?'Tu es près du golf, mais pas sur un trou.':'Tu n’es pas sur ce trou.'};
@@ -1110,10 +1115,27 @@ function onFix(){
   if(!$('hole').hidden&&!drawing&&!review){
     /* une cible dépassée ne sert plus : on vise le green */
     if(onHole()&&tgt&&!grab&&D(tgt,H().c)>D(me,H().c)-15)tgt=null;
-    if(!flying)over();panel();const k=findHole(C.sets[S].holes);times=k===guess?times+1:1;guess=k;
+    if(!flying&&$('dim').hidden)over();panel();const k=findHole(C.sets[S].holes);times=k===guess?times+1:1;guess=k;
+    /* en veille, le trou change tout seul une fois la position confirmée */
+    if(!$('dim').hidden&&k>=0&&k!==I&&times>2){openHole(k);return}
     const off=k<0||k===I||times<2;$('hint').hidden=off;if(!off){$('hint').textContent=`Tu es au trou ${C.sets[S].holes[k].n} : y aller`;$('hint').dataset.i=k}
   }
 }
+/* ---------- Écran veille ---------- */
+let tapped=0;
+function drawDim(){
+  $('dimgo').hidden=PREVIEW||watch===null||!!drawing||!!review;if($('dim').hidden)return;
+  const h=H(),on=onHole(),d=D(origin(),h.c),e=depth(h,origin()),k=here()&&hole(here(),h).s;
+  $('dh').innerHTML=`Trou ${h.n} · <b>Par ${h.par}</b>${k?` · ${k} coup${k>1?'s':''}`:''}`;$('dd').textContent=on?u(d):'–';
+  $('du').textContent=on?'mètres du centre du green':me?awayText():'Je cherche ta position…';
+  $('df').textContent=on&&e&&!h.drawn?`Entrée ${u(e[0])} · Fond ${u(e[1])}`:'';
+}
+const wake=()=>{$('dim').hidden=true;tapped=0;over();panel()};
+$('dimgo').onclick=()=>{land();$('dim').hidden=false;awake(true);drawDim();$('dim').focus()};
+$('dim').onclick=()=>{const t=Date.now();if(t-tapped<600)wake();else tapped=t};
+$('dim').onkeydown=e=>{if(e.key==='Escape'||e.key==='Enter')wake();e.stopPropagation()};
+/* au déverrouillage, le GPS et le maintien de l'écran repartent */
+document.addEventListener('visibilitychange',()=>{if(document.hidden||watch===null)return;navigator.geolocation.clearWatch(watch);watch=null;lock=null;gpsOn(true)});
 $('gps').onclick=()=>{if(watch!==null){stopGps();over();panel()}else gpsOn()};
 $('where').onclick=()=>{if(watch!==null){stopGps();planOver();$('cmsg').textContent=''}else gpsOn()};
 $('there').onclick=()=>openHole(+$('there').dataset.i);
