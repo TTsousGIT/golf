@@ -92,6 +92,14 @@ main:not(#hole){padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 #where[aria-pressed=true]{background:#1766d8;color:#fff}
 #there{position:absolute;left:12px;bottom:12px;box-shadow:0 2px 8px #0006}
 #hint{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);white-space:nowrap;box-shadow:0 2px 10px #0007;min-height:50px;font-size:18px}
+/* horaires */
+.st{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:15px;line-height:1.25;color:var(--ink)}.st::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:#8b978f}
+.st.on::before{background:#2fa84f}.st.soon::before{background:#f0a21a}.st.off::before{background:#d8321a}.st.off{color:var(--flag)}.st.on{color:var(--good)}
+ul .pick .st{display:flex;margin-top:3px}#cards .st{display:flex;margin-top:4px;font-size:14px}
+#hst:empty{display:none}#hst .st{background:#fff;color:#10241a;border-radius:99px;padding:5px 13px 5px 10px;font-size:16px;margin-bottom:8px}
+#inf{margin-top:16px;background:var(--fill);border-radius:16px;padding:14px}#inf>.st{font-size:22px;gap:10px}#inf>.st::before{width:14px;height:14px}#inf p{margin:6px 0 0}
+.lk{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-top:12px}.lk a{display:grid;place-items:center;min-height:50px;border-radius:10px;background:var(--bg);color:inherit;font-weight:600;text-decoration:none}.lk a.call{background:var(--deep);color:#fff}
+#inf details{margin-top:10px}#inf summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}#inf dl{margin:0;display:grid;gap:8px}#inf dt{color:var(--soft);font-size:15px}#inf dd{margin:0;font-weight:600}#inf .note a{color:inherit}
 /* choix du départ */
 dialog{border:0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));margin:auto auto 0;width:100%;max-width:560px;background:var(--bg);color:var(--ink);border-radius:22px 22px 0 0}
 dialog[open]{animation:up .28s cubic-bezier(.2,.8,.2,1)}dialog::backdrop{background:#06140cb0}
@@ -219,7 +227,7 @@ tr.sub td{background:var(--fill);font-weight:600;padding-block:10px}
   <section id="hero">
     <canvas id="hc" aria-hidden="true"></canvas><div class="shade"></div>
     <div id="hpar" class="parb"></div>
-    <div class="ht"><p id="hk"></p><h1 id="hname">Carnet de parcours</h1><p id="hsub"></p>
+    <div class="ht"><p id="hst"></p><p id="hk"></p><h1 id="hname">Carnet de parcours</h1><p id="hsub"></p>
       <button id="hgo" class="go wide" hidden></button><button id="hsee" class="glass wide" hidden></button></div>
   </section>
   <div class="wrap">
@@ -264,6 +272,7 @@ tr.sub td{background:var(--fill);font-weight:600;padding-block:10px}
   </div></header>
   <div id="pwrap"><canvas id="plan" role="img" aria-label="Plan du parcours, touche un numéro pour ouvrir le trou"></canvas><button id="where" aria-pressed="false">Où suis-je ?</button><button id="there" class="go" hidden></button></div>
   <div class="wrap">
+    <section id="inf" aria-label="Horaires et contact"></section>
     <div id="sets"></div>
     <div id="totals"></div>
     <div id="play"></div>
@@ -356,7 +365,7 @@ tr.sub td{background:var(--fill);font-weight:600;padding-block:10px}
   <p class="note">Ton total sur ce trou, pénalités comprises.</p><div class="nums" id="sq"></div></dialog>
 <div id="dim" role="dialog" aria-label="Écran veille" tabindex="-1" hidden><p id="dh"></p><b id="dd" class="num"></b><p id="du"></p><p id="df"></p><small id="dx">Touche deux fois pour revenir</small></div>
 <div id="cheer" aria-hidden="true"></div>
-<script>self.VERSION="24/12/2026 à 14:20";self.SITE=true</script>
+<script>self.VERSION="25/12/2026 à 17:00";self.SITE=true</script>
 <script src="idf.js"></script>
 <script>
 {
@@ -437,10 +446,11 @@ async function loadCourse(g){
 /* ---------- Des données OpenStreetMap au parcours ---------- */
 const TEE={black:['Noir','#111'],white:['Blanc','#fff'],yellow:['Jaune','#ffd21f'],blue:['Bleu','#1d5fd1'],red:['Rouge','#d8261c'],orange:['Orange','#f58220'],green:['Vert','#2c9b45'],gold:['Or','#c9a227'],purple:['Violet','#7a3db8'],silver:['Argent','#b8bec4']};
 function build(g,el){
-  const P=proj(g.la,g.lo),pt=q=>P.to(q.lat,q.lon),F=[],trees=[],lines=[];let edge=null;
+  const P=proj(g.la,g.lo),pt=q=>P.to(q.lat,q.lon),F=[],trees=[],lines=[];let edge=null,inf=g.inf;
   const kind=t=>{const f=t.golf;if(f==='hole')return'hole';if(['green','fairway','tee','bunker','rough','driving_range'].includes(f))return f;if(['water_hazard','lateral_water_hazard'].includes(f)||t.natural==='water'||t.landuse==='reservoir')return'water';if(['cartpath','path','cart_path'].includes(f))return'path';if(f)return f==='pin'?'pin':null;if(t.natural==='wood'||t.landuse==='forest')return'wood';if(t.natural==='sand')return'bunker';if(t.natural==='scrub')return'scrub';if(t.waterway)return'stream';if(t.natural==='tree')return'tree';if(t.natural==='tree_row')return'row';if(t.building)return'building';if(t.highway)return/^(footway|path|track|cycleway|service|steps|bridleway)$/.test(t.highway)?'path':'road';return null};
   for(const e of el){
     const t=e.tags||{},k=kind(t);let rs=null;
+    if(!e.own&&e.type[0].toUpperCase()+e.id===g.id){const q={h:t.opening_hours,t:t.phone||t['contact:phone'],w:t.website||t['contact:website']};if(q.t)q.t=q.t.split(';')[0].trim();for(const i in q)if(!q[i])delete q[i];if(Object.keys(q).length)inf=q}
     if(e.type==='node'){if(k==='tree')trees.push(pt(e));continue}
     if(e.type==='relation'){const m=(e.members||[]).filter(m=>m.type==='way'&&m.geometry);rs=joinRings(m.map(m=>m.geometry.filter(Boolean).map(pt)))}
     else if(e.geometry)rs=[e.geometry.filter(Boolean).map(pt)];
@@ -468,7 +478,7 @@ function build(g,el){
   for(const h of holes)finish(h);
   /* on ne garde que ce qui entoure les trous */
   const hb=holes.map(h=>{const b=box(h.l);return[b[0]-200,b[1]-200,b[2]+200,b[3]+200]}),hit=b=>!hb.length||hb.some(q=>q[0]<b[2]&&q[2]>b[0]&&q[1]<b[3]&&q[3]>b[1]);
-  return{id:g.id,name:g.name,place:g.place||'',cc:g.cc||'',la:g.la,lo:g.lo,bb:g.bb,F:F.filter(f=>hit(f.b)),trees:trees.filter(p=>hit([...p,...p])),edge,sets:split(holes),at:Date.now()};
+  return{id:g.id,name:g.name,place:g.place||'',cc:g.cc||'',la:g.la,lo:g.lo,bb:g.bb,F:F.filter(f=>hit(f.b)),trees:trees.filter(p=>hit([...p,...p])),edge,inf,sets:split(holes),at:Date.now()};
 }
 /* « L'Albatros - Trou n°3 », « Vert n°6 - Les Jumeaux », « n°2 Les Brocards »… */
 function title(t){
@@ -533,6 +543,70 @@ function split(holes){
   out.sort((a,b)=>b.holes.length-a.holes.length);
   out.forEach((s,i)=>{if(!s.name)s.name=out.length>1?`Parcours ${i+1}`:''});
   return out;
+}
+
+/* ---------- Horaires ---------- */
+/* sous-ensemble du format opening_hours d'OpenStreetMap ; « ? » : jour à vérifier ; null si la règle n'est pas comprise */
+const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],WD=['Su','Mo','Tu','We','Th','Fr','Sa'],MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'],JOUR=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+const ohMemo=new Map;
+function ohParse(t){
+  if(!t)return null;if(ohMemo.has(t))return ohMemo.get(t);
+  const D1='(?:(\\d{4}) )?('+MO.join('|')+')(?: (\\d{1,2}))?',DR=new RegExp('^'+D1+'(?:-(?:'+D1+'|(\\d{1,2})))?$'),W='(?:'+WD.join('|')+'|PH)',WR=new RegExp('(?:^| )('+W+'(?:-'+W+')?(?:,'+W+'(?:-'+W+')?)*)$'),TM='\\d{1,2}:\\d{2}-\\d{1,2}:\\d{2}',VR=new RegExp('^(.*?)(?:^|[ :]+)(off|closed|\\?|24/7|'+TM+'(?:, ?'+TM+')*)$');
+  const rule=x=>{
+    const m=VR.exec(x);if(!m)return null;let sel=m[1].replace(/\s*,\s*/g,',').trim(),v=m[2],days=null,dates=null;
+    const w=WR.exec(sel);if(w){sel=sel.slice(0,w.index).trim();days={d:new Set,ph:false};for(const q of w[1].split(',')){if(q==='PH'){days.ph=true;continue}const[a,b]=q.split('-').map(k=>WD.indexOf(k));if(a<0||b<0)return null;for(let i=a;;i=(i+1)%7){days.d.add(i);if(b===undefined||i===b)break}}}
+    if(sel){dates=[];for(const q of sel.replace(/:$/,'').split(',')){const d=DR.exec(q);if(!d)return null;const a={y:+d[1]||0,m:MO.indexOf(d[2])+1,d:+d[3]||0},b=d[5]?{y:+d[4]||0,m:MO.indexOf(d[5])+1,d:+d[6]||0}:d[7]?{y:a.y,m:a.m,d:+d[7]}:{...a};dates.push({a,b})}}
+    const iv=v==='24/7'?[[0,1440]]:/^\d/.test(v)?v.split(/, ?/).map(q=>{const[a,b]=q.split('-').map(k=>{const[h,n]=k.split(':');return h*60+ +n});return[a,b<=a?b+1440:b]}):null;
+    return{days,dates,iv,q:v==='?'};
+  };
+  const R=t.split(';').map(x=>x.trim()).filter(Boolean).map(rule),out=R.length&&R.every(Boolean)?R:null;ohMemo.set(t,out);return out;
+}
+const inDate=(o,y,m,d)=>{const k=m*100+d,a=o.a.m*100+(o.a.d||1),b=o.b.m*100+(o.b.d||31);if(o.a.y){const n=y*1e4+k;return n>=o.a.y*1e4+a&&n<=(o.b.y||o.a.y)*1e4+b}return a<=b?k>=a&&k<=b:k>=a||k<=b};
+/* jours fériés français ; Pâques par l'algorithme de Meeus */
+const feries=new Map;function ferie(y,m,d){
+  if(!feries.has(y)){const a=y%19,b=y/100|0,c=y%100,e=(19*a+b-(b>>2)-((b-((b+8)/25|0)+1)/3|0)+15)%30,l=(32+2*(b%4)+2*(c>>2)-e-c%4)%7,q=(a+11*e+22*l)/451|0,n=e+l-7*q+114,S=new Set(['1-1','5-1','5-8','7-14','8-15','11-1','11-11','12-25']);for(const k of[1,39,50]){const z=new Date(Date.UTC(y,(n/31|0)-1,n%31+1+k));S.add(z.getUTCMonth()+1+'-'+z.getUTCDate())}feries.set(y,S)}
+  return feries.get(y).has(m+'-'+d)}
+/* un jour : off fermé, ask à vérifier, u inconnu, sinon les plages en minutes */
+function dayOf(R,date,fr){
+  const y=date.getUTCFullYear(),m=date.getUTCMonth()+1,d=date.getUTCDate(),w=date.getUTCDay(),ph=fr&&ferie(y,m,d);let hit=null;
+  for(const r of R)if((!r.days||r.days.d.has(w)||ph&&r.days.ph)&&(!r.dates||r.dates.some(o=>inDate(o,y,m,d))))hit=r;
+  /* Noël et le jour de l'an ne sont sûrs que si le golf les cite */
+  if((m===12&&d===25||m===1&&d===1)&&!hit?.dates?.some(o=>o.a.d))return{ask:'férié'};
+  if(!hit)return R.some(r=>r.iv)?{off:1}:{u:1};
+  return hit.iv?{iv:hit.iv}:hit.q?{ask:'jour'}:{off:1};
+}
+const hm=n=>{n%=1440;return`${n/60|0} h${n%60?' '+String(n%60).padStart(2,'0'):''}`};
+/* fiche pratique : relevé livré avec l'application, complété par OpenStreetMap */
+function infoOf(g){const a=(self.HOR||{})[g.id],b=g.inf||mem.get(g.id)?.inf;if(!a&&!b)return null;return{...b,...a,...(a&&!a.h&&b?.h&&ohParse(b.h)?{h:b.h,osm:1}:a?.h?{osm:0}:{})}}
+function wall(g){const n=self.NOW?new Date(self.NOW):new Date;if((g.cc||'FR').toUpperCase()!=='FR')return{d:new Date(Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())),t:n.getHours()*60+n.getMinutes()};
+  const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(n).map(q=>[q.type,+q.value]));return{d:new Date(Date.UTC(p.year,p.month-1,p.day)),t:p.hour*60+p.minute}}
+function stateOf(g){
+  const f=infoOf(g);if(!f)return null;if(f.x)return{k:'off',t:'Signalé fermé depuis '+f.x};
+  const R=ohParse(f.h),fr=(g.cc||'FR').toUpperCase()==='FR';if(!R)return f.p?{k:'',t:'Golf privé'}:null;
+  const{d,t}=wall(g),on=i=>dayOf(R,new Date(+d+i*864e5),fr),a=on(0);if(a.u)return null;
+  if(a.ask)return{k:'soon',t:a.ask==='férié'?'Jour férié : à vérifier':'Aujourd’hui : à vérifier',d:a};
+  const now=a.iv?.find(([b,e])=>t>=b&&t<e);if(now)return now[1]-now[0]>=1440?{k:'on',t:'Ouvert',d:a}:now[1]-t<=60?{k:'soon',t:'Ferme bientôt, à '+hm(now[1]),d:a}:{k:'on',t:'Ouvert jusqu’à '+hm(now[1]),d:a};
+  const later=a.iv?.find(([b])=>b>t);if(later)return{k:'off',t:'Fermé, ouvre à '+hm(later[0]),d:a};
+  for(let i=1;i<200;i++){const q=on(i);if(q.u)return{k:'off',t:'Fermé aujourd’hui',d:a};if(q.off)continue;const z=new Date(+d+i*864e5),nm=i===1?'demain':i<7?JOUR[z.getUTCDay()]:`le ${z.getUTCDate()} ${MOIS[z.getUTCMonth()]}`;
+    return{k:'off',t:q.ask?`Fermé, ${nm} à vérifier`:`Fermé, ouvre ${nm} à ${hm(q.iv[0][0])}`,d:a}}
+  return{k:'off',t:'Fermé',d:a};
+}
+const known=new Map,stTag=g=>{if(!g)return'';known.set(g.id,g);const q=stateOf(g);return q?`<span class="st ${q.k}" data-st="${esc(g.id)}">${q.t}</span>`:''};
+/* l'état suit l'heure sans redessiner la page */
+function tick(){for(const e of document.querySelectorAll('[data-st]')){const g=known.get(e.dataset.st),q=g&&stateOf(g);if(q){e.className='st '+q.k;e.textContent=q.t}}}
+setInterval(tick,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+function ruleText(r){
+  const dt=o=>`${o.d?(o.d===1?'1er':o.d)+' ':''}${MOIS[o.m-1]}${o.y?' '+o.y:''}`,same=o=>o.a.m===o.b.m&&o.a.d===o.b.d&&o.a.y===o.b.y;
+  const A=r.dates?.map(o=>same(o)?dt(o.a):o.a.d?`du ${dt(o.a)} au ${dt(o.b)}`:`${dt(o.a)} à ${dt(o.b)}`).join(' et ')||'';
+  let B='';if(r.days){const l=[1,2,3,4,5,6,0].filter(i=>r.days.d.has(i)),run=l.length>2&&l.every((v,i)=>!i||(v||7)===(l[i-1]||7)+1);B=[l.length===2&&l[0]===6?'week-end':run?`${JOUR[l[0]]} à ${JOUR[l.at(-1)]}`:l.map(i=>JOUR[i]).join(', '),r.days.ph?'jours fériés':''].filter(Boolean).join(' et ')}
+  const k=[A,B].filter(Boolean).join(', ')||'tous les jours',v=r.iv?r.iv.map(([a,b])=>b-a>=1440?'jour et nuit':`${hm(a)} à ${hm(b)}`).join(' et '):r.q?'à vérifier':'fermé';return`<div><dt>${k[0].toUpperCase()+k.slice(1)}</dt><dd>${v[0].toUpperCase()+v.slice(1)}</dd></div>`}
+const link=w=>{try{const q=new URL(/^https?:/i.test(w)?w:'https://'+w);return/^https?:$/.test(q.protocol)?q.href:null}catch{return null}};
+function infoBox(){
+  const f=infoOf(C)||{},R=ohParse(f.h),q=stateOf(C),src=link(f.s||f.w||''),tel=(f.t||'').replace(/[^+\d]/g,''),web=link(f.w||'');
+  const from=f.osm||!(self.HOR||{})[C.id]&&f.h?'OpenStreetMap':f.o==='g'?'le site du golf':f.o==='t'?'un office de tourisme':'un annuaire de golfs';
+  $('inf').innerHTML=(stTag(C)||`<span class="st">Horaires non connus</span>`)+(f.n?`<p>${esc(f.n)}</p>`:!q&&tel?'<p>Appelle le golf pour les connaître.</p>':'')+
+    `<div class="lk">${tel?`<a class="call" href="tel:${tel}">Appeler</a>`:''}<a href="https://maps.apple.com/?daddr=${C.la},${C.lo}" target="_blank" rel="noopener">Itinéraire</a>${web?`<a href="${esc(web)}" target="_blank" rel="noopener">Site</a>`:''}</div>`+
+    (R||src?`<details><summary>${R?'Tous les horaires':'Source'}</summary>${R?`<dl>${R.map(ruleText).join('')}</dl>`:''}${tel?`<p>Téléphone : ${esc(f.t)}</p>`:''}${f.a?'<p class="note">Le golf ne donne pas les dates de saison. Je suppose avril à octobre pour l’été.</p>':''}<p class="note">D’après ${src&&!f.osm?`<a href="${esc(src)}" target="_blank" rel="noopener">${from}</a>`:from}${self.HOR_VU&&!f.osm&&(self.HOR||{})[C.id]?`, relevé le ${self.HOR_VU}`:''}. Les horaires peuvent changer : appelle avant un long trajet.</p></details>`:'');
 }
 
 /* ---------- Partie : coups, résultats, points ---------- */
@@ -778,6 +852,7 @@ function drawNow(mine){
     heroI=g?cur:scenic(c);const h=hs[heroI];
     $('hpar').innerHTML=`Par<b class="num">${g?h.par:hs.reduce((n,q)=>n+q.par,0)}</b>`;
     $('hk').textContent=g?'Session en cours · '+c.name:spot&&spot.id===c.id?'Tu es sur place':k!==undefined?'À '+kmText(k):'Prêt à jouer ?';
+    $('hst').innerHTML=g?'':stTag(c);
     $('hname').textContent=g?`Trou ${h.n}`:c.name;
     $('hsub').textContent=g?short(g):[count(hs.length),u(hs.reduce((n,q)=>n+q.tees[q.t0].d,0)).toLocaleString('fr')+' mètres',c.place].filter(Boolean).join(' · ');
     $('hgo').textContent=g?'Reprendre':'Commencer';$('hsee').textContent=g?'Terminer ma session':'Voir le parcours';
@@ -787,7 +862,7 @@ function drawNow(mine){
   const seen=new Set([c?.id]),L=[...favs,...(around||[]),...mine,...(pos?[...IDF].sort((a,b)=>kmTo(a)-kmTo(b)):[]),...['W27486869'].map(i=>IDF.find(k=>k.id===i)),...IDF.filter(k=>k.n>=18)].filter(k=>k&&!seen.has(k.id)&&(mem.has(k.id)||IDF.some(q=>q.id===k.id&&q.n))&&seen.add(k.id)).slice(0,6);
   const key=L.map(k=>k.id).join()+favs.length+(pos?.t||'');
   if($('cards').dataset.k!==key){$('cards').dataset.k=key;
-    $('cards').innerHTML=L.map(k=>`<button data-id="${k.id}"><canvas width="300" height="225"></canvas><span>${esc(k.name)}${isFav(k)?' ★':''}<small>${kmTo(k)!==undefined?kmText(kmTo(k)):esc((k.place||'').split(',')[0])}</small></span></button>`).join('')+'<button data-all="1" style="justify-content:center;text-align:center"><span>Tous les golfs</span></button>';
+    $('cards').innerHTML=L.map(k=>`<button data-id="${k.id}"><canvas width="300" height="225"></canvas><span>${esc(k.name)}${isFav(k)?' ★':''}<small>${kmTo(k)!==undefined?kmText(kmTo(k)):esc((k.place||'').split(',')[0])}</small>${stTag(k)}</span></button>`).join('')+'<button data-all="1" style="justify-content:center;text-align:center"><span>Tous les golfs</span></button>';
     const cs=[...$('cards').querySelectorAll('canvas')];let i=0;
     const step=()=>{const e=cs[i];if(!e?.isConnected)return;const q=course(L[i++]);if(q?.sets[0]?.holes.length){const h=q.sets[0].holes[scenic(q)],v=fitHole(h,300,225,{x:0,t:0,b:0,m:0});paint(e.getContext('2d'),300,225,q,h,{...v,r:v.r+Math.PI/2.6,s:v.s*1.7})}setTimeout(step,30)};setTimeout(step,250)}
 }
@@ -894,7 +969,7 @@ function toggleFav(g){
 }
 const kmTo=g=>pos?Math.hypot(...proj(pos.la,pos.lo).to(g.la,g.lo))/1000:undefined;
 const kmText=k=>(k<10?k.toFixed(1).replace('.',','):Math.round(k))+' km';
-const row=(g,i,x)=>{const k=g.km??kmTo(g),f=isFav(g);return`<li><button class="pick" data-i="${i}">${esc(g.name)}<small>${esc([g.place,g.sets?count(g.sets.reduce((n,s)=>n+s.holes.length,0)):g.n!==undefined?count(g.n):''].filter(Boolean).join(' · '))}</small></button>${x?`<button class="x" data-x="${i}" aria-label="Retirer ${esc(g.name)} des golfs récents">Retirer</button>`:k!==undefined?`<span class="km num">${kmText(k)}</span>`:''}<button class="star" data-f="${i}" aria-pressed="${f}" aria-label="${f?'Retirer '+esc(g.name)+' des favoris':'Ajouter '+esc(g.name)+' aux favoris'}">${f?'★':'☆'}</button></li>`};
+const row=(g,i,x)=>{const k=g.km??kmTo(g),f=isFav(g);return`<li><button class="pick" data-i="${i}">${esc(g.name)}<small>${esc([g.place,g.sets?count(g.sets.reduce((n,s)=>n+s.holes.length,0)):g.n!==undefined?count(g.n):''].filter(Boolean).join(' · '))}</small>${stTag(g)}</button>${x?`<button class="x" data-x="${i}" aria-label="Retirer ${esc(g.name)} des golfs récents">Retirer</button>`:k!==undefined?`<span class="km num">${kmText(k)}</span>`:''}<button class="star" data-f="${i}" aria-pressed="${f}" aria-label="${f?'Retirer '+esc(g.name)+' des favoris':'Ajouter '+esc(g.name)+' aux favoris'}">${f?'★':'☆'}</button></li>`};
 /* une liste de golfs : ouvrir, mettre en favori, retirer */
 function fill(id,L,x){
   $(id).innerHTML=L.map((g,i)=>row(g,i,x)).join('');
@@ -947,7 +1022,7 @@ function drawCourse(){
   $('sets').innerHTML=C.sets.length>1?C.sets.map((k,i)=>`<button data-i="${i}" aria-pressed="${i===S}">${esc(k.name)} (${k.holes.length})</button>`).join(''):'';
   $('totals').innerHTML=hs.length?[[hs.reduce((n,h)=>n+h.par,0),hs.some(h=>h.parGuess)?'par, en partie estimé':'par'],[hs.length,hs.length>1?'trous':'trou'],[u(hs.reduce((n,h)=>n+h.tees[h.t0].d,0)).toLocaleString('fr'),'mètres']].map(([a,b])=>`<div><b class="num">${a}</b><span>${b}</span></div>`).join(''):'';
   say(hs.length?'':'Les trous de ce golf ne sont pas encore dans OpenStreetMap. Tu peux les tracer toi-même sur la photo aérienne : touche le départ, puis le green.','cmsg');
-  playBox();drawPlan();const pg=here();
+  infoBox();playBox();drawPlan();const pg=here();
   $('add').hidden=PREVIEW;$('refresh').hidden=PREVIEW;
   $('grid').innerHTML=hs.map((h,i)=>`<button data-i="${i}" aria-label="Trou ${h.n}, par ${h.par}, ${u(h.tees[h.t0].d)} m"><canvas></canvas><div><span class="num n">${h.n}</span><span class="num d">Par ${h.par}${h.parGuess?' ?':''}</span><small>${u(h.tees[h.t0].d)} m</small>${pg&&hole(pg,h).s?`<span class="s ${tone(hole(pg,h).s,h.par)}">${hole(pg,h).s} coup${hole(pg,h).s>1?'s':''}, ${result(hole(pg,h).s,h.par).toLowerCase()}</span>`:''}</div></button>`).join('');
   const cs=[...$('grid').querySelectorAll('canvas')],my=C;let i=0;
